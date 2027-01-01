@@ -1,7 +1,7 @@
 // Updates arrive in the background; the person only chooses when to restart.
 import { isDesktop, store } from './storage.js'
 
-const RELEASES = 'https://github.com/Vishal-Pund13/tipan-releases#readme'
+const RELEASES = 'https://github.com/Vishal-Pund13/tipan/releases/latest'
 let ready = null, looking = null, button, beforeRestart
 export const version = async () => isDesktop ? (await import('@tauri-apps/api/app')).getVersion() : ''
 

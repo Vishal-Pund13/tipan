@@ -1,7 +1,5 @@
 # Raise "version" in package.json and push to main: this builds, signs and publishes it,
-# and stores it as a release in this private repository.
-# Then run scripts/publish.sh to copy the installer to the public tipan-releases repository,
-# which is where installed apps look for updates.
+# and every installed Tipan picks it up by itself.
 name: Release
 on:
   push:
