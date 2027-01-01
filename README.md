@@ -14,7 +14,11 @@ Projects and subjects are folders: `Project/Subject/Page.md`.
 1. Raise `version` in `package.json`.
 2. Push to `main`.
 
-GitHub Actions builds, signs and publishes the release. Installed apps check at launch and every three hours, download it in the background, then show a restart button. This needs the repository secret `TAURI_SIGNING_PRIVATE_KEY`. Keep a copy of that key: without it, installed apps can't be updated. Never commit it.
+GitHub Actions builds and signs the installer and keeps it as a release in this private repository.
+
+3. Run `scripts/publish.sh`. It copies only the installer and `latest.json` to the public `tipan-releases` repository. No source code goes there.
+
+Installed apps read `latest.json` there at launch and every three hours, download the installer in the background, then show a restart button. This needs the repository secret `TAURI_SIGNING_PRIVATE_KEY`. Keep a copy of that key: without it, installed apps can't be updated. Never commit it.
 
 ## Put it on Netlify or Vercel
 
