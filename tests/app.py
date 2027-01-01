@@ -62,6 +62,14 @@ with sync_playwright() as p:
         k.press('Alt+n'); w(200); k.type('Pic ' + kind); k.press('Enter')
         g.evaluate('''async kind=>{const b=await(await fetch('/icon-192.png')).blob(),d=new DataTransfer();if(kind=='file')d.items.add(new File([b],'a.png',{type:'image/png'}));else{const u=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});d.setData('text/html','<img src="'+u+'">')}document.querySelector('.ProseMirror').dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))}''', kind); w(1200)
         t = notes().get(f'Pi Labs/Backend/Pic {kind}.md', ''); ok('paste image as ' + kind, '](attachments/' in t and 'data:' not in t, t[:200])
+    # back and forward
+    pick('Meeting notes'); a = g.title(); pick('Pasted'); k.press('Alt+ArrowLeft'); w(400); ok('back', g.title() == a, g.title()); k.press('Alt+ArrowRight'); w(400); ok('forward', g.title().startswith('Pasted'), g.title())
+    for _ in range(60): k.press('Alt+ArrowLeft')
+    w(500); ok('back stops at the first page', len(g.title()) > 8); pick('Pasted')
+    # printing: nothing may cover the page, also when paper is narrower than the phone layout
+    g.emulate_media(media='print'); g.set_viewport_size({'width': 680, 'height': 900}); w(100)
+    ok('print shows only the page', g.evaluate("[...document.querySelectorAll('body *')].filter(e=>getComputedStyle(e).position=='fixed'&&e.getClientRects().length).map(e=>e.id)") == [] and g.evaluate("document.elementFromPoint(200,20)?.closest('#page')!=null"))
+    g.emulate_media(media='screen'); g.set_viewport_size({'width': 1180, 'height': 760}); w(200)
     # rename and delete whole levels
     def opt(name, item): g.hover(f'.fold:has-text("{name}")'); g.click(f'.fold:has-text("{name}") .dots'); g.click(f'#menu button:has-text("{item}")')
     a = {x.split('/')[-1] for x in notes() if x.startswith('Pi Labs/')}

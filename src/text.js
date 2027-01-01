@@ -24,7 +24,7 @@ export const titleOf = (path, text) => {
   return line ? line.slice(0, 60) : 'Untitled'
 }
 export const fileName = title => {
-  let n = title.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '').replace(/^\.+/, '')
+  let n = title.replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80).replace(/[. ]+$/, '').replace(/^[. ]+/, '')
   if (/^(con|prn|aux|nul|com\d|lpt\d)$/i.test(n)) n += '_'
   return n || 'Untitled'
 }

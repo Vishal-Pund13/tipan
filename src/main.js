@@ -159,6 +159,7 @@ async function relocate(from, to) {
   await store.move(from, to)
   const n = notes.get(from); notes.delete(from); const m = put(to, n.text, n.mtime)
   if (cur?.path === from) { cur = m; settings.last = to; keep() }
+  for (const s of [...behind, ...ahead]) if (s.path === from) s.path = to
   const i = meta.pinned.indexOf(from); if (i >= 0) { meta.pinned[i] = to; await saveMeta() }
   return m
 }
@@ -172,7 +173,23 @@ async function open(path, focus = true) {
   show(n); if (focus && !narrow.matches) ed.editor.commands.focus(n.text.length < 400 ? 'end' : 'start')
   if (narrow.matches) showSide(false)
 }
+// Pages visited, for Alt+Left and Alt+Right. Each remembers how far down it was scrolled.
+let behind = [], ahead = [], travelling = false
+const spot = () => cur && cur.path && !cur.draft && { path: cur.path, y: $('scroll').scrollTop }
+async function travel(from, to) {
+  await leave()
+  let next; do next = from.pop(); while (next && (!notes.has(next.path) || inTrash(next.path) || next.path === cur?.path))
+  if (!next) return
+  const now = spot(), n = notes.get(next.path); if (now) to.push(now)
+  view = 'notes'; reveal(n.folder); travelling = true; show(n); travelling = false
+  ed.editor.view.dom.focus({ preventScroll: true })
+  // Pictures load after the text, so aim again once they have taken up their space.
+  const aim = () => { if (cur?.path === next.path) $('scroll').scrollTop = next.y }
+  aim(); Promise.all([...$('editor').querySelectorAll('img')].map(i => i.complete && i.src ? 0 : new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 1500) }))).then(aim)
+}
+const goBack = () => travel(behind, ahead), goForward = () => travel(ahead, behind)
 function show(n) {
+  const was = spot(); if (!travelling && was && was.path !== n.path) { behind.push(was); behind = behind.slice(-50); ahead.length = 0 }
   if (settings.project === null) settings.project = T.levels(n.folder)[0]
   cur = n; dirty = false; $('unsaved').hidden = true
   const [f, body] = T.splitFront(n.text); front = f
@@ -257,7 +274,7 @@ async function renameFolder(f) {
     for (const n of under(f)) { const open = cur?.path === n.path; notes.delete(n.path); const m = put(swap(n.path), n.text, n.mtime); if (open) { cur = m; settings.last = m.path } }
     if (cur?.draft) cur.folder = swap(cur.folder)
     folders = [...new Set(folders.map(swap))]; settings.closed = settings.closed.map(swap); settings.project = swap(settings.project); keep()
-    meta.pinned = meta.pinned.map(swap); for (const k in meta.trash) meta.trash[k] = swap(meta.trash[k])
+    meta.pinned = meta.pinned.map(swap); for (const s of [...behind, ...ahead]) s.path = swap(s.path); for (const k in meta.trash) meta.trash[k] = swap(meta.trash[k])
     await saveMeta()
   }).catch(e => fail(`The ${kind} could not be renamed. A file in it may be open in another program.`, e))
   list(); head()
@@ -476,7 +493,7 @@ async function changeRoot() {
   try { if (await store.chooseRoot()) { cur = null; meta = { pinned: [], trash: {}, ...await store.readMeta() }; await reload(); show1() } } catch (e) { fail('That folder could not be used. Choose another.', e) }
 }
 function shortcuts() {
-  const k = [['Search every page', MOD + 'K'], ['New page', NEW_KEY], ["Today's note", MOD + 'J'], ['Show or hide sidebar', MOD + '\\'], ['Focus mode', MOD + '.'], ['Print or save as PDF', MOD + 'P'],
+  const k = [['Search every page', MOD + 'K'], ['New page', NEW_KEY], ["Today's note", MOD + 'J'], ['Back, forward', 'Alt+←, Alt+→'], ['Show or hide sidebar', MOD + '\\'], ['Focus mode', MOD + '.'], ['Print or save as PDF', MOD + 'P'],
     ['Bold, italic, link', `${MOD}B, ${MOD}I, ${MOD}L`], ['Add a block', '/'], ['Link to a page', '[['], ['Heading', '# then space'], ['Checklist', '[ ] then space'], ['Highlight', '==text=='], ['Code block', '``` then space'], ['Open a web link', MOD + 'click']]
   sheet((d, close) => {
     const t = el('dl'); for (const [a, b] of k) t.append(el('dt', '', a), el('dd', '', b))
@@ -608,10 +625,14 @@ addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); let f
   if (mod && !e.altKey && !e.shiftKey) f = { k: () => palette(), j: today, n: () => create(), l: askLink, '\\': $('toggle').onclick, '.': focusMode, s: async () => { await leave(); toast('Saved') } }[k]
   else if (e.altKey && !mod && e.code === 'KeyN') f = () => create()
+  else if (e.altKey && !mod && !e.shiftKey && k === 'arrowleft') f = goBack
+  else if (e.altKey && !mod && !e.shiftKey && k === 'arrowright') f = goForward
   else if (e.key === 'Escape' && document.body.classList.contains('focus') && !document.querySelector('dialog[open]')) f = focusMode
   if (!f || (document.querySelector('dialog[open]') && k !== 'k')) return
   e.preventDefault(); e.stopPropagation(); f()
 }, true)
+// The back and forward buttons on a mouse.
+for (const t of ['mousedown', 'mouseup', 'auxclick']) addEventListener(t, e => { if (e.button !== 3 && e.button !== 4) return; e.preventDefault(); if (t === 'mouseup' && !document.querySelector('dialog[open]')) e.button === 3 ? goBack() : goForward() }, true)
 addEventListener('dragover', e => e.preventDefault())
 addEventListener('drop', e => { const f = [...e.dataTransfer?.files || []].filter(f => /\.(md|markdown|txt|zip)$/i.test(f.name)); e.preventDefault(); if (f.length) importFiles(f) })
 
