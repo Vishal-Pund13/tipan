@@ -13,7 +13,7 @@ const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls)
 const MOD = navigator.platform.startsWith('Mac') ? '⌘' : 'Ctrl+'
 const NEW_KEY = isDesktop ? MOD + 'N' : 'Alt+N'
 
-const settings = Object.assign({ theme: 'system', size: 17, width: 760, side: true, closed: [], last: '' }, JSON.parse(localStorage.getItem('tipan.settings') || '{}'))
+const settings = Object.assign({ theme: 'system', size: 17, width: 760, side: true, closed: [], last: '', project: null }, JSON.parse(localStorage.getItem('tipan.settings') || '{}'))
 if (settings.look !== 2) Object.assign(settings, { look: 2, size: 17, width: 760 })
 const keep = () => localStorage.setItem('tipan.settings', JSON.stringify(settings))
 const narrow = matchMedia('(max-width: 760px)')
@@ -164,6 +164,7 @@ async function relocate(from, to) {
 }
 const leave = async () => { await save(); await settle() }
 
+const DAILY = 'Daily'
 async function open(path, focus = true) {
   await leave()
   const n = notes.get(path); if (!n) return
@@ -172,6 +173,7 @@ async function open(path, focus = true) {
   if (narrow.matches) showSide(false)
 }
 function show(n) {
+  if (settings.project === null) settings.project = T.levels(n.folder)[0]
   cur = n; dirty = false; $('unsaved').hidden = true
   const [f, body] = T.splitFront(n.text); front = f
   ed.load(body, n.draft && !n.title); ed.editor.setEditable(!inTrash(n.path), false)
@@ -180,7 +182,8 @@ function show(n) {
   $('scroll').scrollTop = 0; closeSuggest(); $('bubble').hidden = true
   list(); head(); count(); outline()
 }
-async function create(title = '', folder = cur && !inTrash(cur.path || '') ? cur.folder : '', body = '') {
+const here = () => cur && !inTrash(cur.path) && T.levels(cur.folder)[0] === settings.project ? cur.folder : settings.project || ''
+async function create(title = '', folder = here(), body = '') {
   await leave()
   view = 'notes'; reveal(folder)
   const n = { path: '', text: `# ${title}\n\n${body}`, title, folder, tags: [], draft: true }
@@ -191,7 +194,7 @@ async function create(title = '', folder = cur && !inTrash(cur.path || '') ? cur
 async function openLink(title) { const n = byTitle(title); n ? open(n.path) : create(title) }
 function today() {
   const d = new Date(), t = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  const n = byTitle(t); n ? open(n.path) : create(t, 'Daily')
+  const n = byTitle(t); n ? open(n.path) : create(t, DAILY)
 }
 async function bin(n) {
   const to = T.uniquePath('.trash', n.title, notes.keys())
@@ -215,7 +218,7 @@ async function restore(p) {
   const to = T.uniquePath(T.folderOf(from), from ? from.split('/').pop().replace(/\.md$/i, '') : n.title, notes.keys())
   try { await relocate(p, to); await saveMeta(); view = 'notes'; show(notes.get(to)) } catch (e) { fail('The page could not be restored.', e) }
 }
-const show1 = () => { const n = live()[0]; cur = null; n ? show(n) : create() }
+const show1 = () => { const p = settings.project, n = live().find(n => p ? n.path.startsWith(p + '/') : !n.folder) || (p ? null : live()[0]); cur = null; n ? show(n) : create() }
 async function moveTo(n, folder) {
   await leave(); n = notes.get(n.path) || cur
   try {
@@ -223,12 +226,18 @@ async function moveTo(n, folder) {
     await relocate(n.path, T.uniquePath(folder, n.path.split('/').pop().replace(/\.md$/i, ''), notes.keys())); list(); head()
   } catch (e) { fail('The page could not be moved.', e) }
 }
+const projects = () => allFolders().filter(f => !f.includes('/'))
+async function goProject(p) {
+  await leave(); settings.project = p; view = 'notes'; keep()
+  const n = live().find(n => p ? n.path.startsWith(p + '/') : !n.folder)
+  n ? show(n) : create('', p)
+}
 const addFolder = async f => { await store.addFolder(f); if (!folders.includes(f)) folders.push(f); reveal(f); list() }
 async function newProject(n) {
   const raw = await askText('New project', '', 'Create project'); if (!raw) return
   const f = T.folderName(raw)
   if (n) return moveTo(n, f)
-  try { await addFolder(f); newSubject(f) } catch (e) { fail('The project could not be created.', e) }
+  try { await addFolder(f); settings.project = f; keep(); create('', f) } catch (e) { fail('The project could not be created.', e) }
 }
 async function newSubject(project) {
   const raw = await askText(`New subject in ${project}`, '', 'Create subject'); if (!raw) return
@@ -247,7 +256,7 @@ async function renameFolder(f) {
     await store.renameFolder(f, to)
     for (const n of under(f)) { const open = cur?.path === n.path; notes.delete(n.path); const m = put(swap(n.path), n.text, n.mtime); if (open) { cur = m; settings.last = m.path } }
     if (cur?.draft) cur.folder = swap(cur.folder)
-    folders = [...new Set(folders.map(swap))]; settings.closed = settings.closed.map(swap); keep()
+    folders = [...new Set(folders.map(swap))]; settings.closed = settings.closed.map(swap); settings.project = swap(settings.project); keep()
     meta.pinned = meta.pinned.map(swap); for (const k in meta.trash) meta.trash[k] = swap(meta.trash[k])
     await saveMeta()
   }).catch(e => fail(`The ${kind} could not be renamed. A file in it may be open in another program.`, e))
@@ -264,17 +273,22 @@ async function removeFolder(f) {
     if (was) cur = null
     for (const x of allFolders().filter(x => x === f || x.startsWith(f + '/')).sort((a, b) => b.length - a.length)) { await store.removeFolder(x); folders = folders.filter(y => y !== x) }
   }).catch(e => fail('Its pages are in the trash, but the folder holds other files, so it was kept.', e))
+  if (!f.includes('/') && settings.project === f) return goProject(projects()[0] || '')
   cur ? list() : show1()
 }
 
-/* ---------- sidebar: project > subject > page ---------- */
+/* ---------- sidebar: the subjects and pages of one project ---------- */
 function showSide(on) { settings.side = on; document.body.classList.toggle('side', on); if (!narrow.matches) keep() }
 const allFolders = () => {
   const out = new Set()
   for (const f of [...folders, ...live().map(n => n.folder)]) { if (!f) continue; const [p, s] = T.levels(f); out.add(p); if (s) out.add(f) }
   return [...out].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
 }
-function reveal(f) { const [p] = T.levels(f || ''), had = settings.closed.length; settings.closed = settings.closed.filter(x => x !== p && x !== f); if (had !== settings.closed.length) keep() }
+function reveal(f) {
+  const p = T.levels(f || '')[0]
+  if (p !== DAILY) settings.project = p
+  settings.closed = settings.closed.filter(x => x !== f); keep()
+}
 function row(n, depth = 0) {
   const b = el('button', 'note d' + depth + (cur && cur.path === n.path && !cur.draft ? ' on' : ''), n.title)
   b.title = n.title; b.onclick = () => open(n.path)
@@ -289,16 +303,13 @@ const dropOn = (node, folder) => {
   node.ondrop = e => { node.classList.remove('drop'); const n = notes.get(e.dataTransfer.getData('tipan/note')); if (n && n.folder !== folder) { e.preventDefault(); moveTo(n, folder) } }
 }
 const svg = d => { const i = document.createElement('template'); i.innerHTML = `<svg viewBox="0 0 20 20"><path d="${d}"/></svg>`; return i.content.firstChild }
-function folderRow(f, name, depth) {
-  const project = !depth, shut = settings.closed.includes(f), r = el('div', `fold d${depth}${shut ? ' shut' : ''}`)
+function subjectRow(f, name) {
+  const shut = settings.closed.includes(f), r = el('div', 'fold' + (shut ? ' shut' : ''))
   const t = el('button', 'name'); t.append(svg('M8 6l4 4-4 4'), el('span', '', name)); t.title = name; t.setAttribute('aria-expanded', !shut)
   t.onclick = () => { settings.closed = shut ? settings.closed.filter(x => x !== f) : [...settings.closed, f]; keep(); list() }
-  const more = [
-    project && { label: 'New subject', run: () => newSubject(f) }, { label: 'New page', run: () => create('', f) }, null,
-    { label: 'Rename', run: () => renameFolder(f) }, { label: project ? 'Delete project' : 'Delete subject', danger: true, run: () => removeFolder(f) }
-  ].filter(x => x !== false)
+  const more = [{ label: 'New page', run: () => create('', f) }, null, { label: 'Rename', run: () => renameFolder(f) }, { label: 'Delete subject', danger: true, run: () => removeFolder(f) }]
   const m = el('button', 'act'); m.append(svg('M5.5 10h.01M10 10h.01M14.5 10h.01')); m.classList.add('dots'); m.setAttribute('aria-label', `Options for ${name}`); m.onclick = () => openMenu(more, m)
-  const a = el('button', 'act'); a.append(svg('M10 5.5v9M5.5 10h9')); a.title = project ? 'New subject' : 'New page'; a.setAttribute('aria-label', `${a.title} in ${name}`); a.onclick = () => project ? newSubject(f) : create('', f)
+  const a = el('button', 'act'); a.append(svg('M10 5.5v9M5.5 10h9')); a.title = 'New page'; a.setAttribute('aria-label', `New page in ${name}`); a.onclick = () => create('', f)
   r.oncontextmenu = e => { e.preventDefault(); openMenu(more, { x: e.clientX, y: e.clientY }) }
   dropOn(r, f); r.append(t, m, a); return r
 }
@@ -311,27 +322,24 @@ function list() {
     const back = el('button', 'back', 'Back to pages'); back.onclick = () => { view = 'notes'; cur && inTrash(cur.path) ? show1() : list() }
     box.append(back, h, ...t.map(n => row(n))); if (!t.length) box.append(el('p', 'none', 'Deleted pages show up here.')); return
   }
-  const all = live(), pins = all.filter(n => meta.pinned.includes(n.path)), draft = cur?.draft ? cur.folder : null
-  if (pins.length) box.append(el('div', 'group', 'Pinned'), ...pins.map(n => row(n)))
-  const fs = allFolders(); if (draft) for (const f of [T.levels(draft)[0], draft]) if (!fs.includes(f)) fs.push(f)
-  if (fs.length) { const h = el('div', 'group', 'Projects'); box.append(h) }
-  for (const p of fs.filter(f => !f.includes('/'))) {
-    box.append(folderRow(p, p, 0)); if (settings.closed.includes(p)) continue
-    const kids = el('div', 'kids'), subs = fs.filter(f => f.startsWith(p + '/'))
-    for (const s of subs) {
-      kids.append(folderRow(s, T.levels(s)[1], 1)); if (settings.closed.includes(s)) continue
-      const pages = all.filter(n => n.folder === s); if (draft === s) kids.append(draftRow(2))
-      kids.append(...pages.map(n => row(n, 2)))
-      if (!pages.length && draft !== s) { const b = el('button', 'note d2 faint', 'Add a page'); b.onclick = () => create('', s); kids.append(b) }
+  const p = settings.project || '', mine = live().filter(n => T.levels(n.folder)[0] === p), all = mine
+  const pins = mine.filter(n => meta.pinned.includes(n.path)), draft = cur?.draft && T.levels(cur.folder)[0] === p ? cur.folder : null
+  $('project').replaceChildren(el('span', '', p || (projects().length ? 'Loose pages' : 'No project yet')), svg('M7 8l3-3 3 3M7 12l3 3 3-3'))
+  if (pins.length) box.append(el('div', 'group', 'Pinned'), ...pins.map(n => row(n)), el('div', 'gap'))
+  const add = (label, run) => { const b = el('button', 'newp'); b.append(svg('M10 5.5v9M5.5 10h9'), label); b.onclick = run; return b }
+  if (p) {
+    const subs = allFolders().filter(f => f.startsWith(p + '/')); if (draft && draft !== p && !subs.includes(draft)) subs.push(draft)
+    for (const f of subs) {
+      box.append(subjectRow(f, T.levels(f)[1])); if (settings.closed.includes(f)) continue
+      const kids = el('div', 'kids'), pages = mine.filter(n => n.folder === f)
+      if (draft === f) kids.append(draftRow(1)); kids.append(...pages.map(n => row(n, 1)))
+      if (!pages.length && draft !== f) { const b = el('button', 'note d1 faint', 'Add a page'); b.onclick = () => create('', f); kids.append(b) }
+      box.append(kids)
     }
-    if (draft === p) kids.append(draftRow(1))
-    const direct = all.filter(n => n.folder === p); kids.append(...direct.map(n => row(n, 1)))
-    if (!subs.length && !direct.length && draft !== p) { const b = el('button', 'note d1 faint', 'Add a subject'); b.onclick = () => newSubject(p); kids.append(b) }
-    box.append(kids)
   }
-  const np = el('button', 'newp'); np.append(svg('M10 5.5v9M5.5 10h9'), 'New project'); np.onclick = () => newProject(); box.append(np)
-  const loose = all.filter(n => !n.folder)
-  if (loose.length || draft === '') { const h = el('div', 'group', 'Loose pages'); dropOn(h, ''); box.append(h); if (draft === '') box.append(draftRow(0)); box.append(...loose.map(n => row(n))) }
+  const direct = el('div', 'direct'); if (draft === p) direct.append(draftRow(0))
+  direct.append(...mine.filter(n => n.folder === p).map(n => row(n))); dropOn(direct, p); box.append(direct)
+  box.append(add('New page', () => create('', p))); if (p) box.append(add('New subject', () => newSubject(p)))
   const tags = new Map(); for (const n of all) for (const t of n.tags) tags.set(t, (tags.get(t) || 0) + 1)
   if (tags.size) {
     const w = el('div', 'tags')
@@ -383,7 +391,7 @@ function noteMenu(n, fromList) {
   return [
     !n.draft && { label: pinned ? 'Unpin' : 'Pin to top', run: () => { meta.pinned = pinned ? meta.pinned.filter(p => p !== n.path) : [...meta.pinned, n.path]; saveMeta(); list() } },
     !n.draft && { label: 'Move to', run: () => setTimeout(() => openMenu([
-      ...allFolders().filter(f => f !== n.folder).map(f => ({ label: f.replace('/', ' / '), run: () => moveTo(n, f) })),
+      ...allFolders().filter(f => f !== n.folder).sort((a, b) => (T.levels(b)[0] === settings.project) - (T.levels(a)[0] === settings.project)).map(f => ({ label: f.replace('/', ' / '), run: () => moveTo(n, f) })),
       n.folder && { label: 'Loose pages', run: () => moveTo(n, '') }, { label: 'New project…', run: () => newProject(n) }
     ].filter(Boolean), fromList ? $('list') : $('more'))) },
     { label: 'Insert image', run: act(() => $('imgfile').click()) },
@@ -578,6 +586,17 @@ $('palette').addEventListener('click', e => { if (e.target === $('palette')) $('
 /* ---------- wiring ---------- */
 $('new').title = `New page (${NEW_KEY})`; $('toggle').title = `Show or hide sidebar (${MOD}\\)`; $('findkey').textContent = MOD + 'K'; $('find').onclick = () => palette()
 $('new').onclick = () => create(); $('today').onclick = today; $('settings').onclick = settingsSheet
+$('project').onclick = () => {
+  const now = settings.project || ''
+  openMenu([
+    ...projects().map(p => ({ label: p, on: p === now, run: () => goProject(p) })),
+    (!now || live().some(n => !n.folder)) && projects().length > 0 && { label: 'Loose pages', on: !now, run: () => goProject('') },
+    projects().length > 0 && null,
+    now && { label: 'Rename project', run: () => renameFolder(now) },
+    { label: 'New project…', run: () => newProject() },
+    now && { label: 'Delete project', danger: true, run: () => removeFolder(now) }
+  ].filter(x => x === null || x), $('project'))
+}
 $('trash').onclick = () => { view = view === 'trash' ? 'notes' : 'trash'; list() }
 $('toggle').onclick = () => showSide(!document.body.classList.contains('side')); $('scrim').onclick = () => showSide(false)
 $('more').onclick = () => cur && openMenu(noteMenu(cur), $('more'))
@@ -615,6 +634,7 @@ async function start() {
     const f = 'Getting started/Basics', p = f + '/Welcome to Tipan.md'
     await store.addFolder(f); folders.push('Getting started', f); put(p, t, await store.write(p, t)); localStorage.setItem('tipan.seen', '1')
   }
+  if (settings.project && !projects().includes(settings.project)) settings.project = null
   const last = notes.get(settings.last); last && !inTrash(last.path) ? show(last) : show1()
   document.body.classList.add('ready')
   startUpdates($('update'), leave, toast)
