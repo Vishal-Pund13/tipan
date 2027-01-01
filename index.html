@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>Tipan</title>
+<meta name="description" content="A quiet place to write. Notes stay on your device.">
+<meta name="theme-color" content="#FFFFFF">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="manifest" href="/manifest.webmanifest">
+<script>
+  try { const s = JSON.parse(localStorage.getItem('tipan.settings') || '{}'); if (s.theme && s.theme !== 'system') document.documentElement.dataset.theme = s.theme } catch {}
+</script>
+</head>
+<body>
+<div id="app">
+  <aside id="side" aria-label="Notes">
+    <div class="side-top">
+      <button id="find"><svg viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="M12.8 12.8 16 16"/></svg><span>Search</span><kbd id="findkey"></kbd></button>
+      <button id="new" class="icon" aria-label="New page"><svg viewBox="0 0 20 20"><path d="M10 4.5v11M4.5 10h11"/></svg></button>
+    </div>
+    <nav id="list"></nav>
+    <button id="update" hidden></button>
+    <div class="side-foot">
+      <button id="today">Today</button>
+      <button id="trash">Trash</button>
+      <button id="settings" aria-haspopup="menu">Settings</button>
+    </div>
+  </aside>
+  <div id="scrim"></div>
+  <main id="main">
+    <header id="bar">
+      <button id="toggle" class="icon" aria-label="Show or hide notes"><svg viewBox="0 0 20 20"><path d="M4 6h12M4 10h12M4 14h7"/></svg></button>
+      <nav id="where" aria-label="Location"></nav><span id="unsaved" hidden>Not saved</span>
+      <button id="more" class="icon" aria-label="Note options" aria-haspopup="menu"><svg viewBox="0 0 20 20"><path d="M4.5 10h.01M10 10h.01M15.5 10h.01" stroke-width="2.6"/></svg></button>
+    </header>
+    <div id="scroll">
+      <article id="page"><div id="editor"></div><section id="back" hidden></section></article>
+      <nav id="outline" aria-label="On this page" hidden></nav>
+    </div>
+    <footer id="count" aria-live="off"></footer>
+  </main>
+</div>
+<div id="bubble" class="pop" role="toolbar" aria-label="Format" hidden></div>
+<div id="suggest" class="pop" role="listbox" hidden></div>
+<div id="menu" class="pop" role="menu" hidden></div>
+<dialog id="palette" aria-label="Search"><input id="q" placeholder="Search pages and #tags, or type a new title" autocomplete="off" spellcheck="false"><div id="hits" role="listbox"></div></dialog>
+<dialog id="sheet"></dialog>
+<div id="toast" role="status"></div>
+<input id="files" type="file" accept=".md,.markdown,.txt,.zip" multiple hidden>
+<input id="imgfile" type="file" accept="image/*" hidden>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

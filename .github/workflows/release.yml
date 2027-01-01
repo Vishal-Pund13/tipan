@@ -1,0 +1,42 @@
+# Raise "version" in package.json and push to main: this builds, signs and publishes it,
+# and every installed Tipan picks it up by itself.
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: release
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          V=$(node -p "require('./package.json').version")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          if gh release view "v$V" >/dev/null 2>&1; then echo "build=false" >> "$GITHUB_OUTPUT"; else echo "build=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.v.outputs.build == 'true'
+        uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - if: steps.v.outputs.build == 'true'
+        uses: dtolnay/rust-toolchain@stable
+      - if: steps.v.outputs.build == 'true'
+        uses: swatinem/rust-cache@v2
+        with: { workspaces: src-tauri }
+      - if: steps.v.outputs.build == 'true'
+        run: npm ci && cargo test --manifest-path src-tauri/Cargo.toml
+      - if: steps.v.outputs.build == 'true'
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        with:
+          tagName: v${{ steps.v.outputs.version }}
+          releaseName: Tipan ${{ steps.v.outputs.version }}
+          releaseBody: ${{ github.event.head_commit.message }}
