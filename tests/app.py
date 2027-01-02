@@ -62,6 +62,20 @@ with sync_playwright() as p:
         k.press('Alt+n'); w(200); k.type('Pic ' + kind); k.press('Enter')
         g.evaluate('''async kind=>{const b=await(await fetch('/icon-192.png')).blob(),d=new DataTransfer();if(kind=='file')d.items.add(new File([b],'a.png',{type:'image/png'}));else{const u=await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b)});d.setData('text/html','<img src="'+u+'">')}document.querySelector('.ProseMirror').dispatchEvent(new ClipboardEvent('paste',{clipboardData:d,bubbles:true,cancelable:true}))}''', kind); w(1200)
         t = notes().get(f'Pi Labs/Backend/Pic {kind}.md', ''); ok('paste image as ' + kind, '](attachments/' in t and 'data:' not in t, t[:200])
+    # colours
+    k.press('Alt+n'); w(150); k.type('Colours'); k.press('Enter'); k.type('alpha beta gamma delta #rev'); w(700); C = 'Pi Labs/Backend/Colours.md'
+    def word(t): g.evaluate('''t=>{const e=document.querySelector('.ProseMirror > p'),w=document.createTreeWalker(e,4);let n;while(n=w.nextNode()){const i=n.data.indexOf(t);if(i>=0){const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+t.length);const s=getSelection();s.removeAllRanges();s.addRange(r);return}}}''', t); w(150)
+    word('alpha'); g.screenshot(path=SH+'c1.png'); g.click('#bubble .s-highlight-green'); w(100); word('beta'); g.click('#bubble .s-ink-red'); w(100); word('gamma'); g.click('#bubble .s-highlight-yellow'); w(800)
+    t = notes()[C]; ok('colours saved', '<mark class="green">alpha</mark> <span class="red">beta</span> ==gamma== delta #rev' in t, t)
+    word('alpha'); ok('current colour shown', 'on' in g.get_attribute('#bubble .s-highlight-green', 'class')); g.click('#bubble .s-highlight-blue'); w(100); word('beta'); g.click('#bubble .s-clear'); w(800)
+    t = notes()[C]; ok('recolour and clear', '<mark class="blue">alpha</mark> beta ==gamma==' in t, t)
+    word('delta'); k.press('Control+Shift+H'); w(800); ok('shortcut uses last colour', '<mark class="blue">delta</mark>' in notes()[C], notes()[C])
+    k.press('ArrowRight'); w(100); g.click('#pen'); w(100); g.screenshot(path=SH+'c2.png'); g.click('#pens .s-highlight-pink'); w(100)
+    r = g.evaluate('''()=>{const n=[...document.querySelectorAll('.ProseMirror > p')][0];const w=document.createTreeWalker(n,4);let t;while(t=w.nextNode()){const i=t.data.indexOf('beta');if(i>=0){const r=document.createRange();r.setStart(t,i);r.setEnd(t,i+4);const b=r.getBoundingClientRect();return [b.left,b.right,b.top+b.height/2]}}}''')
+    g.mouse.move(r[0]+1, r[2]); g.mouse.down(); g.mouse.move(r[1]-1, r[2], steps=5); g.mouse.up(); w(900); ok('pen colours a swipe', '<mark class="pink">beta</mark>' in notes()[C], notes()[C])
+    k.press('Escape'); ok('pen put down', g.evaluate("!document.querySelector('#main').dataset.pen"))
+    pick('Meeting notes'); a = notes(); pick('Colours'); w(700); ok('colours reload unchanged', a == notes() and g.locator('.ProseMirror mark').count() == 4, g.inner_html('.ProseMirror'))
+    k.press('Control+k'); k.type('alpha beta'); w(150); ok('search ignores colour code', '<mark class="blue">' not in g.inner_text('#hits') and 'alpha beta' in g.inner_text('#hits'), g.inner_text('#hits')); k.press('Escape')
     # back and forward
     pick('Meeting notes'); a = g.title(); pick('Pasted'); k.press('Alt+ArrowLeft'); w(400); ok('back', g.title() == a, g.title()); k.press('Alt+ArrowRight'); w(400); ok('forward', g.title().startswith('Pasted'), g.title())
     for _ in range(60): k.press('Alt+ArrowLeft')

@@ -4,7 +4,7 @@ export const splitFront = t => {
   const m = /^---\r?\n[\s\S]*?\r?\n---\r?\n+/.exec(t)
   return m && /^[\w-]+\s*:/m.test(m[0]) ? [m[0], t.slice(m[0].length)] : ['', t]
 }
-export const plain = s => s.replace(/\\([\\`*_{}[\]()#+\-.!~|<>])/g, '$1').replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+export const plain = s => s.replace(/\\([\\`*_{}[\]()#+\-.!~|<>])/g, '$1').replace(/!\[[^\]]*\]\([^)]*\)/g, '').replace(/<\/?(?:mark|span)(?: class="[a-z]+")?>/g, '')
   .replace(/(?<!\[)\[([^[\]]+)\]\([^)]*\)/g, '$1').replace(/\*\*|~~|==|`/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').trim()
 
 const base = p => p.split('/').pop().replace(/\.(md|markdown)$/i, '')
@@ -47,7 +47,7 @@ export const TAG = /(^|[\s(])#([\p{L}\p{M}_][\p{L}\p{M}\p{N}_/-]*)/gu
 export const LINK = /\[\[([^[\]\n]+)\]\]/g
 export const tagsOf = text => {
   const out = new Set()
-  outsideCode(splitFront(text)[1], s => { for (const m of s.matchAll(TAG)) out.add(m[2].toLowerCase()); return s })
+  outsideCode(splitFront(text)[1].replace(/<\/?(?:mark|span)(?: class="[a-z]+")?>/g, ' '), s => { for (const m of s.matchAll(TAG)) out.add(m[2].toLowerCase()); return s })
   return [...out]
 }
 export const linksOf = text => {

@@ -4,7 +4,7 @@ import '@fontsource/mukta/devanagari-600.css'
 import '@fontsource/mukta/devanagari-700.css'
 import './style.css'
 import { store, isDesktop } from './storage.js'
-import { createEditor, imageUrl } from './editor.js'
+import { createEditor, imageUrl, HIGHLIGHTS, INKS } from './editor.js'
 import * as T from './text.js'
 import { startUpdates, checkNow, version } from './update.js'
 
@@ -193,6 +193,7 @@ function show(n) {
   if (settings.project === null) settings.project = T.levels(n.folder)[0]
   cur = n; dirty = false; $('unsaved').hidden = true
   const [f, body] = T.splitFront(n.text); front = f
+  if (pen) drop()
   ed.load(body, n.draft && !n.title); ed.editor.setEditable(!inTrash(n.path), false)
   settled = n.draft ? '' : T.headingOf(n.text); seenTitle = n.draft ? null : ed.editor.state.doc.firstChild?.textContent
   settings.last = n.draft ? '' : n.path; keep()
@@ -428,7 +429,7 @@ async function exportNote(kind) {
   if (kind === 'html') {
     const d = new DOMParser().parseFromString(ed.editor.getHTML(), 'text/html')
     for (const i of d.images) try { const b = await (await fetch(await imageUrl(i.getAttribute('src')))).blob(); i.src = await new Promise(r => { const f = new FileReader(); f.onload = () => r(f.result); f.readAsDataURL(b) }) } catch {}
-    data = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${T.esc(cur.title)}</title><style>body{font:18px/1.65 Mukta,"Segoe UI",system-ui,sans-serif;max-width:680px;margin:64px auto;padding:0 20px;color:#1b2540}img{max-width:100%}pre{background:#eef2f8;padding:16px;overflow:auto;font-size:15px}table{border-collapse:collapse}td,th{border:1px solid #c9d3e3;padding:4px 10px;text-align:left}blockquote{margin:0;padding-left:18px;border-left:2px solid #d8365f}ul[data-type=taskList]{list-style:none;padding:0}ul[data-type=taskList] li{display:flex;gap:10px}ul[data-type=taskList] p{margin:0}</style></head><body>${d.body.innerHTML}</body></html>`
+    data = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${T.esc(cur.title)}</title><style>body{font:18px/1.65 Mukta,"Segoe UI",system-ui,sans-serif;max-width:680px;margin:64px auto;padding:0 20px;color:#1b2540}mark{background:#FFEE9C;color:inherit;border-radius:.2em;padding:.06em .14em}mark.orange{background:#FFD9AE}mark.pink{background:#FFD0DD}mark.purple{background:#E4D7FF}mark.blue{background:#CBE4FF}mark.green{background:#CBEFCB}span.red{color:#C0312A}span.orange{color:#A84B00}span.green{color:#22703A}span.blue{color:#1B59B8}span.purple{color:#7338B8}span.pink{color:#B52769}span.grey{color:#6B6B68}img{max-width:100%}pre{background:#eef2f8;padding:16px;overflow:auto;font-size:15px}table{border-collapse:collapse}td,th{border:1px solid #c9d3e3;padding:4px 10px;text-align:left}blockquote{margin:0;padding-left:18px;border-left:2px solid #d8365f}ul[data-type=taskList]{list-style:none;padding:0}ul[data-type=taskList] li{display:flex;gap:10px}ul[data-type=taskList] p{margin:0}</style></head><body>${d.body.innerHTML}</body></html>`
   }
   try { if (await store.saveFile(name, data)) toast('Saved ' + name) } catch (e) { fail('The file could not be saved there. Try another folder.', e) }
 }
@@ -494,7 +495,7 @@ async function changeRoot() {
 }
 function shortcuts() {
   const k = [['Search every page', MOD + 'K'], ['New page', NEW_KEY], ["Today's note", MOD + 'J'], ['Back, forward', 'Alt+←, Alt+→'], ['Show or hide sidebar', MOD + '\\'], ['Focus mode', MOD + '.'], ['Print or save as PDF', MOD + 'P'],
-    ['Bold, italic, link', `${MOD}B, ${MOD}I, ${MOD}L`], ['Add a block', '/'], ['Link to a page', '[['], ['Heading', '# then space'], ['Checklist', '[ ] then space'], ['Highlight', '==text=='], ['Code block', '``` then space'], ['Open a web link', MOD + 'click']]
+    ['Bold, italic, link', `${MOD}B, ${MOD}I, ${MOD}L`], ['Add a block', '/'], ['Link to a page', '[['], ['Heading', '# then space'], ['Checklist', '[ ] then space'], ['Highlight in the last colour', MOD + 'Shift+H'], ['Highlight while typing', '==text=='], ['Code block', '``` then space'], ['Open a web link', MOD + 'click']]
   sheet((d, close) => {
     const t = el('dl'); for (const [a, b] of k) t.append(el('dt', '', a), el('dd', '', b))
     const r = el('div', 'row'), ok = el('button', 'main', 'Done'); ok.onclick = close; r.append(ok); d.append(el('h2', '', 'Keyboard shortcuts'), t, r)
@@ -512,18 +513,69 @@ const askLink = async () => {
   const ch = c.chain().focus().setTextSelection({ from, to })
   from === to && !now ? ch.insertContent({ type: 'text', text: u, marks: [{ type: 'link', attrs: { href: u } }] }).run() : ch.extendMarkRange('link').setLink({ href: u }).run()
 }
-const marks = [['B', 'bold', 'Bold', c => c.toggleBold()], ['I', 'italic', 'Italic', c => c.toggleItalic()], ['S', 'strike', 'Strikethrough', c => c.toggleStrike()], ['H', 'highlight', 'Highlight', c => c.toggleHighlight()], ['<>', 'code', 'Code', c => c.toggleCode()]]
+const marks = [['B', 'bold', 'Bold', c => c.toggleBold()], ['I', 'italic', 'Italic', c => c.toggleItalic()], ['S', 'strike', 'Strikethrough', c => c.toggleStrike()], ['<>', 'code', 'Code', c => c.toggleCode()]]
+const fmt = el('div', 'fmt'); $('bubble').append(fmt)
 for (const [t, name, label, run] of marks) {
   const b = el('button', 'm-' + name, t); b.title = label; b.setAttribute('aria-label', label); b.onpointerdown = e => e.preventDefault()
-  b.onclick = () => { run(ed.editor.chain().focus()).run(); bubble() }; $('bubble').append(b)
+  b.onclick = () => { run(ed.editor.chain().focus()).run(); bubble() }; fmt.append(b)
 }
-{ const b = el('button', 'm-link', 'Link'); b.onpointerdown = e => e.preventDefault(); b.onclick = askLink; $('bubble').append(b) }
+{ const b = el('button', 'm-link', 'Link'); b.onpointerdown = e => e.preventDefault(); b.onclick = askLink; fmt.append(b) }
+
+/* ---------- colour: swatches for a selection, or a pen to keep hold of ---------- */
+const attr = (kind, color) => ({ color: kind === 'highlight' && color === 'yellow' ? null : color })
+const has = (kind, color) => ed.editor.isActive(kind) && (ed.editor.getAttributes(kind).color || 'yellow') === color
+function paint(kind, color, toggle = true) {
+  const c = ed.editor.chain().focus()
+  if (!kind) c.unsetMark('highlight').unsetMark('ink')
+  else if (toggle && has(kind, color)) c.unsetMark(kind)
+  else { c.setMark(kind, attr(kind, color)); if (kind === 'highlight') { settings.hl = color; keep() } }
+  c.run()
+}
+function swatches(kind, choose) {
+  return (kind === 'highlight' ? HIGHLIGHTS : INKS).map(color => {
+    const b = el('button', `s-${kind}-${color}`), label = `${color[0].toUpperCase() + color.slice(1)} ${kind === 'ink' ? 'text' : 'highlight'}`
+    if (kind === 'ink') { b.textContent = 'A'; b.style.color = `var(--i-${color})` } else { const i = el('i'); i.style.setProperty('--c', `var(--h-${color})`); b.append(i) }
+    b.title = label; b.setAttribute('aria-label', label); b.onpointerdown = e => e.preventDefault(); b.onclick = () => choose(kind, color); return b
+  })
+}
+const clearer = choose => { const b = el('button', 's-clear'); b.append(svg('M5 5l10 10M15 5L5 15')); b.title = 'Remove colour'; b.setAttribute('aria-label', 'Remove colour'); b.onpointerdown = e => e.preventDefault(); b.onclick = () => choose('', ''); return b }
+const pick1 = (kind, color) => { paint(kind, color); bubble() }
+{ const r = el('div', 'pens'); r.append(...swatches('highlight', pick1), el('hr'), ...swatches('ink', pick1), el('hr'), clearer(pick1)); $('bubble').append(r) }
+
+let pen = null, swiping = false
+function hold(kind, color) {
+  $('pens').hidden = true
+  if (!ed.editor.state.selection.empty) { paint(kind, color); return }
+  pen = { kind, color }; $('main').dataset.pen = kind || 'clear'
+  const v = kind ? `var(--${kind === 'ink' ? 'i' : 'h'}-${color})` : 'var(--soft)'; $('main').style.setProperty('--pen', v)
+  $('pen').classList.add('on'); $('bubble').hidden = true; ed.editor.commands.focus()
+  toast(kind ? 'Select text to colour it. Press Esc when done.' : 'Select text to remove its colour. Press Esc when done.')
+}
+function drop() { pen = null; delete $('main').dataset.pen; $('pen').classList.remove('on'); $('pens').hidden = true }
+{
+  const line = (label, ...items) => { const r = el('div', 'pens'); r.append(...items); $('pens').append(el('p', '', label), r) }
+  line('Highlighter', ...swatches('highlight', hold)); line('Text colour', ...swatches('ink', hold), el('hr'), clearer(hold))
+}
+$('pen').title = 'Highlighter and text colour'
+$('pen').onpointerdown = e => e.preventDefault()
+$('pen').onclick = () => {
+  if (pen) return drop()
+  if (!$('pens').hidden) { $('pens').hidden = true; return }
+  const p = $('pens'), r = $('pen').getBoundingClientRect(); $('bubble').hidden = true; p.hidden = false
+  p.style.left = Math.max(8, Math.min(r.right - p.offsetWidth, innerWidth - p.offsetWidth - 8)) + 'px'; p.style.top = r.bottom + 6 + 'px'
+}
+addEventListener('pointerdown', e => { if (!$('pens').contains(e.target) && !$('pen').contains(e.target)) $('pens').hidden = true; swiping = !!pen && $('editor').contains(e.target) })
+addEventListener('pointerup', () => { if (!pen || !swiping) return; swiping = false; setTimeout(() => {
+  const s = ed.editor.state.selection; if (!pen || s.empty || s.node || !ed.editor.isEditable) return
+  paint(pen.kind, pen.color, false); ed.editor.commands.setTextSelection(s.to)
+}) })
 function bubble() {
   count()
   const v = ed.editor.view, s = ed.editor.state.selection, b = $('bubble')
-  if (s.empty || s.node || !v.hasFocus() || !ed.editor.isEditable || s.$from.parent.type.spec.code) { b.hidden = true; return }
+  if (pen || s.empty || s.node || !v.hasFocus() || !ed.editor.isEditable || s.$from.parent.type.spec.code) { b.hidden = true; return }
   b.hidden = false
   for (const [, name] of marks) b.querySelector('.m-' + name).classList.toggle('on', ed.editor.isActive(name))
+  for (const [kind, names] of [['highlight', HIGHLIGHTS], ['ink', INKS]]) for (const c of names) $('bubble').querySelector(`.s-${kind}-${c}`).classList.toggle('on', has(kind, c))
   const a = v.coordsAtPos(s.from), z = v.coordsAtPos(s.to), mid = a.top === z.top ? (a.left + z.left) / 2 : a.left + 60
   b.style.left = Math.max(8, Math.min(mid - b.offsetWidth / 2, innerWidth - b.offsetWidth - 8)) + 'px'
   b.style.top = (a.top - b.offsetHeight - 8 < 8 ? z.bottom + 8 : a.top - b.offsetHeight - 8) + 'px'
@@ -624,6 +676,8 @@ $('scroll').addEventListener('mousedown', e => { if (e.target === $('scroll') ||
 addEventListener('keydown', e => {
   const mod = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(); let f
   if (mod && !e.altKey && !e.shiftKey) f = { k: () => palette(), j: today, n: () => create(), l: askLink, '\\': $('toggle').onclick, '.': focusMode, s: async () => { await leave(); toast('Saved') } }[k]
+  else if (mod && e.shiftKey && !e.altKey && k === 'h') f = () => { if (!ed.editor.state.selection.empty) paint('highlight', settings.hl || 'yellow') }
+  else if (e.key === 'Escape' && (pen || !$('pens').hidden) && !document.querySelector('dialog[open]')) f = drop
   else if (e.altKey && !mod && e.code === 'KeyN') f = () => create()
   else if (e.altKey && !mod && !e.shiftKey && k === 'arrowleft') f = goBack
   else if (e.altKey && !mod && !e.shiftKey && k === 'arrowright') f = goForward

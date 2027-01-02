@@ -33,6 +33,7 @@
     <header id="bar">
       <button id="toggle" class="icon" aria-label="Show or hide notes"><svg viewBox="0 0 20 20"><path d="M4 6h12M4 10h12M4 14h7"/></svg></button>
       <nav id="where" aria-label="Location"></nav><span id="unsaved" hidden>Not saved</span>
+      <button id="pen" class="icon" aria-label="Highlighter and text colour" aria-haspopup="dialog"><svg viewBox="0 0 20 20"><path d="M12.6 3.6l3.8 3.8-6.6 6.6H6v-3.8z"/><path d="M4 17h12"/></svg></button>
       <button id="more" class="icon" aria-label="Note options" aria-haspopup="menu"><svg viewBox="0 0 20 20"><path d="M4.5 10h.01M10 10h.01M15.5 10h.01" stroke-width="2.6"/></svg></button>
     </header>
     <div id="scroll">
@@ -43,6 +44,7 @@
   </main>
 </div>
 <div id="bubble" class="pop" role="toolbar" aria-label="Format" hidden></div>
+<div id="pens" class="pop" role="dialog" aria-label="Highlighter and text colour" hidden></div>
 <div id="suggest" class="pop" role="listbox" hidden></div>
 <div id="menu" class="pop" role="menu" hidden></div>
 <dialog id="palette" aria-label="Search"><input id="q" placeholder="Search pages and #tags, or type a new title" autocomplete="off" spellcheck="false"><div id="hits" role="listbox"></div></dialog>

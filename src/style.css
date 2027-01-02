@@ -1,6 +1,6 @@
-:root{--paper:#FFFFFF;--ink:#1E1E1D;--mid:#4B4B49;--soft:#72726F;--line:#E4E4E2;--hover:#F2F2F0;--accent:#44742B;--bad:#BE3B2B;--mark:#FBE9A9;--code:#F5F5F3;--pop:#fff;--size:17px;--width:760px;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--paper:#151515;--ink:#E8E8E6;--mid:#B8B8B6;--soft:#8E8E8C;--line:#2D2D2C;--hover:#232322;--accent:#A6C98C;--bad:#F08C7D;--mark:#5A4C1E;--code:#1F1F1E;--pop:#1F1F1E;color-scheme:dark}}
-:root[data-theme=dark]{--paper:#151515;--ink:#E8E8E6;--mid:#B8B8B6;--soft:#8E8E8C;--line:#2D2D2C;--hover:#232322;--accent:#A6C98C;--bad:#F08C7D;--mark:#5A4C1E;--code:#1F1F1E;--pop:#1F1F1E;color-scheme:dark}
+:root{--h-yellow:#FFEE9C;--h-orange:#FFD9AE;--h-pink:#FFD0DD;--h-purple:#E4D7FF;--h-blue:#CBE4FF;--h-green:#CBEFCB;--i-red:#C0312A;--i-orange:#A84B00;--i-green:#22703A;--i-blue:#1B59B8;--i-purple:#7338B8;--i-pink:#B52769;--i-grey:#6B6B68;--paper:#FFFFFF;--ink:#1E1E1D;--mid:#4B4B49;--soft:#72726F;--line:#E4E4E2;--hover:#F2F2F0;--accent:#44742B;--bad:#BE3B2B;--code:#F5F5F3;--pop:#fff;--size:17px;--width:760px;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--h-yellow:#5F5010;--h-orange:#6B4217;--h-pink:#6A2C42;--h-purple:#4A3775;--h-blue:#1E4870;--h-green:#245430;--i-red:#FF9388;--i-orange:#F7B06E;--i-green:#93D9A1;--i-blue:#93C2FF;--i-purple:#CBAEFF;--i-pink:#FF9DC7;--i-grey:#9E9E9B;--paper:#151515;--ink:#E8E8E6;--mid:#B8B8B6;--soft:#8E8E8C;--line:#2D2D2C;--hover:#232322;--accent:#A6C98C;--bad:#F08C7D;--code:#1F1F1E;--pop:#1F1F1E;color-scheme:dark}}
+:root[data-theme=dark]{--h-yellow:#5F5010;--h-orange:#6B4217;--h-pink:#6A2C42;--h-purple:#4A3775;--h-blue:#1E4870;--h-green:#245430;--i-red:#FF9388;--i-orange:#F7B06E;--i-green:#93D9A1;--i-blue:#93C2FF;--i-purple:#CBAEFF;--i-pink:#FF9DC7;--i-grey:#9E9E9B;--paper:#151515;--ink:#E8E8E6;--mid:#B8B8B6;--soft:#8E8E8C;--line:#2D2D2C;--hover:#232322;--accent:#A6C98C;--bad:#F08C7D;--code:#1F1F1E;--pop:#1F1F1E;color-scheme:dark}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{font:14px/1.45 "Hanken Grotesk Variable",Mukta,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--paper);overflow:hidden;-webkit-font-smoothing:antialiased}
@@ -75,7 +75,11 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 .ProseMirror pre{background:var(--code);padding:14px 16px;border-radius:5px;overflow:auto;white-space:pre;line-height:1.5}.ProseMirror pre code{background:none;padding:0;font-size:.82em}
 .hljs-comment,.hljs-quote{color:var(--soft)}.hljs-keyword,.hljs-selector-tag,.hljs-literal,.hljs-tag{color:var(--accent)}.hljs-string,.hljs-attr,.hljs-number{color:var(--mid)}.hljs-title,.hljs-built_in,.hljs-name{font-weight:600}
 .ProseMirror a{color:var(--accent);text-underline-offset:3px}
-.ProseMirror mark,mark{background:var(--mark);color:inherit;border-radius:2px}
+mark{background:var(--h-yellow);color:inherit;border-radius:2px}
+.ProseMirror mark{background:var(--h-yellow);color:var(--ink);border-radius:.22em;padding:.08em .16em;margin:0 -.04em;box-decoration-break:clone;-webkit-box-decoration-break:clone;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.ProseMirror mark.orange{background:var(--h-orange)}.ProseMirror mark.pink{background:var(--h-pink)}.ProseMirror mark.purple{background:var(--h-purple)}.ProseMirror mark.blue{background:var(--h-blue)}.ProseMirror mark.green{background:var(--h-green)}
+/* Coloured text on a highlight moves towards the normal ink, so it stays readable. */
+.ProseMirror span.red{--k:var(--i-red);color:var(--k)}.ProseMirror span.orange{--k:var(--i-orange);color:var(--k)}.ProseMirror span.green{--k:var(--i-green);color:var(--k)}.ProseMirror span.blue{--k:var(--i-blue);color:var(--k)}.ProseMirror span.purple{--k:var(--i-purple);color:var(--k)}.ProseMirror span.pink{--k:var(--i-pink);color:var(--k)}.ProseMirror span.grey{--k:var(--i-grey);color:var(--k)}
 .ProseMirror hr{border:0;border-top:1px solid var(--line);margin:1.8em 0}
 .ProseMirror img{max-width:100%;border-radius:4px;vertical-align:bottom}.ProseMirror img.ProseMirror-selectednode{outline:2px solid var(--accent)}
 .ProseMirror .tableWrapper{overflow-x:auto}
@@ -91,7 +95,17 @@ svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.5;stroke
 #menu button:hover,#menu button:focus,#suggest .on,#suggest button:hover{background:var(--hover);outline:0}
 #menu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
 kbd{font:inherit;color:var(--soft)}.danger{color:var(--bad)}
-#bubble{display:flex}#bubble button{min-width:32px;height:30px;padding:0 9px;text-align:center;border-radius:4px}#bubble button:hover{background:var(--hover)}#bubble .on{color:var(--accent)}
+.ProseMirror mark span[class],.ProseMirror span[class] mark{color:color-mix(in srgb,var(--k,var(--ink)),var(--ink) 35%)}
+#bubble{padding:5px}#bubble .fmt{display:flex}
+.pens{display:flex;align-items:center;gap:2px}#bubble .pens{margin-top:4px;padding-top:5px;border-top:1px solid var(--line)}
+.pens button{width:26px;height:28px;min-width:0!important;padding:0!important;display:grid;place-items:center;border-radius:6px;font-weight:700;font-size:15px}.pens button:hover{background:var(--hover)}
+.pens i{width:18px;height:18px;border-radius:50%;border:1.5px solid color-mix(in srgb,var(--c),var(--ink) 30%);background:var(--c)}
+.pens .on{box-shadow:inset 0 0 0 1.5px var(--ink)}.pens hr{width:1px;height:18px;border:0;background:var(--line);margin:0 5px}
+.pens svg{color:var(--soft)}
+#pens{padding:10px 12px}#pens p{margin:0 0 4px;color:var(--soft);font-size:12.5px}#pens .pens+p{margin-top:10px}#pens .pens{margin-left:-4px}
+#pen.on{color:var(--ink);background:var(--hover)}#pen.on path:last-child{stroke:var(--pen);stroke-width:3.4}
+[data-pen=highlight] .ProseMirror ::selection{background:var(--pen)}[data-pen=ink] .ProseMirror ::selection{background:var(--hover);color:var(--pen)}
+#bubble button{min-width:32px;height:30px;padding:0 9px;text-align:center;border-radius:4px}#bubble button:hover{background:var(--hover)}#bubble .on{color:var(--accent)}
 .m-bold{font-weight:700}.m-italic{font-style:italic}.m-strike{text-decoration:line-through}
 
 dialog{border:1px solid var(--line);border-radius:9px;background:var(--pop);color:var(--ink);padding:0;box-shadow:0 24px 70px -20px rgb(0 0 0/.5);max-height:80vh;overflow:auto}
@@ -109,4 +123,4 @@ dl{display:grid;grid-template-columns:1fr auto;gap:7px 24px;margin:0}dd{margin:0
 #hits .t{display:flex!important;gap:12px;justify-content:space-between}#hits small{color:var(--soft);font-size:13px;flex:none}#q::placeholder{color:var(--soft)}
 @media screen and (max-width:760px){#side{position:fixed;inset:0 auto 0 0;width:min(310px,88vw);z-index:15;background:var(--paper);padding-right:10px;border-right:1px solid var(--line)}.side #scrim{display:block;position:fixed;inset:0;background:rgb(0 0 0/.4);z-index:14}#page{padding:10px 20px 40vh}.set{flex-wrap:wrap;padding:6px 0;gap:2px 16px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
-@media print{:root{--paper:#fff!important;--ink:#000!important;--mid:#222!important;--soft:#444!important;--code:#f4f5f5!important}body{overflow:visible}html,body,#app,#main,#scroll{display:block!important;height:auto;overflow:visible;container-type:normal!important}#side,#scrim,#bar,#count,#back,#outline,.pop,#toast,dialog{display:none!important}#page{max-width:none;padding:0}.ProseMirror{font-size:12pt}.ProseMirror :is(h1,h2,h3){break-after:avoid}.ProseMirror pre{white-space:pre-wrap}.ProseMirror :is(img,tr,pre){break-inside:avoid}}
+@media print{:root{--h-yellow:#FFEE9C!important;--h-orange:#FFD9AE!important;--h-pink:#FFD0DD!important;--h-purple:#E4D7FF!important;--h-blue:#CBE4FF!important;--h-green:#CBEFCB!important;--i-red:#C0312A!important;--i-orange:#A84B00!important;--i-green:#22703A!important;--i-blue:#1B59B8!important;--i-purple:#7338B8!important;--i-pink:#B52769!important;--i-grey:#6B6B68!important;--paper:#fff!important;--ink:#000!important;--mid:#222!important;--soft:#444!important;--code:#f4f5f5!important}body{overflow:visible}html,body,#app,#main,#scroll{display:block!important;height:auto;overflow:visible;container-type:normal!important}#side,#scrim,#bar,#count,#back,#outline,.pop,#toast,dialog{display:none!important}#page{max-width:none;padding:0}.ProseMirror{font-size:12pt}.ProseMirror :is(h1,h2,h3){break-after:avoid}.ProseMirror pre{white-space:pre-wrap}.ProseMirror :is(img,tr,pre){break-inside:avoid}}

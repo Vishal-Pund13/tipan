@@ -1,4 +1,4 @@
-import { Editor, Extension } from '@tiptap/core'
+import { Editor, Extension, Mark } from '@tiptap/core'
 import { EditorState, Plugin, TextSelection } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import StarterKit from '@tiptap/starter-kit'
@@ -43,6 +43,41 @@ const LocalImage = Image.extend({
       dom.alt = node.attrs.alt || ''
       imageUrl(node.attrs.src || '').then(u => { dom.src = u }, () => { dom.alt = `Image not found: ${node.attrs.src}` })
       return { dom }
+    }
+  }
+})
+
+// Colours are stored by name, not value, so each one can look right in light, dark and print.
+// Yellow highlights stay ==text==. The rest is small HTML that other Markdown apps also understand.
+export const HIGHLIGHTS = ['yellow', 'orange', 'pink', 'purple', 'blue', 'green']
+export const INKS = ['red', 'orange', 'green', 'blue', 'purple', 'pink', 'grey']
+const nameAttr = names => ({ color: { default: null, parseHTML: e => names.find(n => e.classList.contains(n) && n !== 'yellow') || null, renderHTML: a => a.color ? { class: a.color } : {} } })
+const Marker = Highlight.extend({
+  addAttributes: () => nameAttr(HIGHLIGHTS),
+  renderMarkdown: (node, h) => node.attrs?.color ? `<mark class="${node.attrs.color}">${h.renderChildren(node)}</mark>` : `==${h.renderChildren(node)}==`,
+  parseMarkdown: (t, h) => h.applyMark('highlight', h.parseInline(t.tokens || []), { color: t.color || null }),
+  markdownTokenizer: {
+    name: 'highlight', level: 'inline',
+    start: src => { const m = /==|<mark[ >]/.exec(src); return m ? m.index : -1 },
+    tokenize(src, _, h) {
+      const m = /^==(?!\s)([^=]*[^=\s])==/.exec(src), c = !m && /^<mark(?: class="([a-z]+)")?>([\s\S]*?)<\/mark>/.exec(src), body = m ? m[1] : c && c[2]
+      if (body) return { type: 'highlight', raw: (m || c)[0], text: body, color: c && HIGHLIGHTS.includes(c[1]) && c[1] !== 'yellow' ? c[1] : null, tokens: h.inlineTokens(body) }
+    }
+  }
+})
+const Ink = Mark.create({
+  name: 'ink',
+  addAttributes: () => nameAttr(INKS),
+  parseHTML: () => [{ tag: 'span', getAttrs: e => e.classList.length === 1 && INKS.includes(e.classList[0]) ? null : false }],
+  renderHTML: ({ HTMLAttributes }) => ['span', HTMLAttributes, 0],
+  markdownTokenName: 'ink',
+  renderMarkdown: (node, h) => `<span class="${node.attrs?.color}">${h.renderChildren(node)}</span>`,
+  parseMarkdown: (t, h) => h.applyMark('ink', h.parseInline(t.tokens || []), { color: t.color }),
+  markdownTokenizer: {
+    name: 'ink', level: 'inline', start: src => src.indexOf('<span class="'),
+    tokenize(src, _, h) {
+      const m = /^<span class="([a-z]+)">([\s\S]*?)<\/span>/.exec(src)
+      if (m && INKS.includes(m[1]) && m[2]) return { type: 'ink', raw: m[0], text: m[2], color: m[1], tokens: h.inlineTokens(m[2]) }
     }
   }
 })
@@ -114,7 +149,7 @@ export function createEditor(element, hooks) {
     extensions: [
       StarterKit.configure({ underline: false, codeBlock: false, link: { openOnClick: false, HTMLAttributes: { title: 'Ctrl+click to open' } } }),
       Markdown, TaskList, TaskItem.configure({ nested: true }), TableKit.configure({ table: { resizable: false } }),
-      LocalImage.configure({ inline: true, allowBase64: true }), Highlight, CodeBlockLowlight.configure({ lowlight }),
+      LocalImage.configure({ inline: true, allowBase64: true }), Marker, Ink, CodeBlockLowlight.configure({ lowlight }),
       Placeholder.configure({ showOnlyCurrent: false, placeholder: ({ node, pos, hasAnchor }) => pos === 0 && node.type.name === 'heading' ? 'Title' : hasAnchor && node.type.name === 'paragraph' ? 'Write, or press / for blocks' : '' }),
       Inline(hooks)
     ],
